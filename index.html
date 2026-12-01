@@ -1288,91 +1288,6 @@
         }
       }
 
-      function startCustomWavLoop() {
-        if (!audioCtx || !customWavBuffer) return;
-        try {
-          if (wavSource) {
-            wavSource.stop();
-            wavSource.disconnect();
-          }
-          wavSource = audioCtx.createBufferSource();
-          wavSource.buffer = customWavBuffer;
-          wavSource.loop = true;
-          const wavGain = audioCtx.createGain();
-          wavGain.gain.value = 0.22;
-          wavSource.connect(wavGain);
-          wavGain.connect(engFilter);
-          wavSource.start();
-        } catch (err) {
-          // Ignore buffer playback errors
-        }
-      }
-
-      addEventListener('dragover', e => {
-        if (e.dataTransfer && Array.from(e.dataTransfer.items || []).some(it => it.kind === 'file')) {
-          e.preventDefault();
-        }
-      });
-      addEventListener('drop', e => {
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (!file) return;
-        e.preventDefault();
-        initCarAudio();
-        const reader = new FileReader();
-        reader.onload = ev => {
-          if (!audioCtx || !ev.target || !ev.target.result) return;
-          audioCtx.decodeAudioData(ev.target.result.slice(0), decoded => {
-            customWavBuffer = decoded;
-            startCustomWavLoop();
-            showBanner('CUSTOM CAR WAV LOADED', '#38bdf8', '#081b29', 2.0);
-          }, () => {});
-        };
-        reader.readAsArrayBuffer(file);
-      });
-
-      function updateCarSound(dt, speedNorm, rpmNorm, isGas, isBoosting, activeRace) {
-        if (!audioCtx) return;
-        if (!soundEnabled || paused) {
-          engGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.08);
-          return;
-        }
-        if (audioCtx.state === 'suspended') return;
-
-        const clampedSpd = Math.max(0, Math.min(1.2, speedNorm));
-        const baseHz = 44 + clampedSpd * 78 + rpmNorm * 48 + (isBoosting ? 24 : 0);
-        const targetGain = activeRace
-          ? (0.015 + clampedSpd * 0.042 + (isGas ? 0.012 : 0) + (isBoosting ? 0.014 : 0))
-          : 0.012;
-        const targetCutoff = 190 + clampedSpd * 460 + rpmNorm * 320 + (isBoosting ? 260 : 0);
-
-        const now = audioCtx.currentTime;
-        engOsc1.frequency.setTargetAtTime(baseHz, now, 0.06);
-        engOsc2.frequency.setTargetAtTime(baseHz * 2.01, now, 0.06);
-        engSub.frequency.setTargetAtTime(Math.max(32, baseHz * 0.65), now, 0.08);
-        engFilter.frequency.setTargetAtTime(targetCutoff, now, 0.07);
-        engGain.gain.setTargetAtTime(Math.min(0.085, targetGain), now, 0.08);
-
-        if (wavSource && wavSource.playbackRate) {
-          const rate = 0.7 + clampedSpd * 0.75 + rpmNorm * 0.35 + (isBoosting ? 0.25 : 0);
-          wavSource.playbackRate.setTargetAtTime(Math.max(0.5, Math.min(2.2, rate)), now, 0.07);
-        }
-      }
-
-      function toggleSound() {
-        soundEnabled = !soundEnabled;
-        $('btn-snd').textContent = soundEnabled ? 'SND: ON' : 'SND: OFF';
-        $('btn-snd').classList.toggle('off', !soundEnabled);
-        if (soundEnabled) {
-          initCarAudio();
-        } else if (engGain && audioCtx) {
-          engGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
-        }
-      }
-
-      $('btn-snd').onclick = toggleSound;
-      addEventListener('pointerdown', initCarAudio, { once: true });
-      addEventListener('keydown', initCarAudio, { once: true });
-
       function togglePause() {
         if (state !== 'run' && state !== 'count') return;
         // In online multiplayer, open a quick leave/resume menu without desyncing the live race
@@ -2711,14 +2626,11 @@
       }
 
       function buildInviteLink(roomId) {
-        try {
-          const url = new URL(window.location.href);
-          url.searchParams.set('room', roomId);
-          return url.toString();
-        } catch (e) {
-          const base = window.location.href.split('?')[0].split('#')[0];
-          return base + '?room=' + encodeURIComponent(roomId);
-        }
+        // CHANGED: Instead of generating a GitHub URL from window.location,
+        // it explicitly uses your main website URL. 
+        // NOTE: Please replace "https://yourwebsite.com/" with your actual website domain.
+        const base = "https://yourwebsite.com/";
+        return base + "?room=" + encodeURIComponent(roomId);
       }
 
       function isLocalFileProtocol() {
